@@ -433,8 +433,8 @@ def excel_yukle(c=None):
 
     if "Notlar" in wb.sheetnames:
         satirlar = list(wb["Notlar"].iter_rows(values_only=True))
+        cur.execute("DELETE FROM notlar")
         if len(satirlar) > 1 and satirlar[1][0] != "Bos":
-            cur.execute("DELETE FROM notlar")
             for r in satirlar[1:]:
                 if r[3]:
                     cur.execute(
@@ -521,10 +521,11 @@ def kur():
     if ilk_yukleme:
         github_excel_indir()
         st.session_state["ilk_senkron_tamam"] = True
-
-    if EXCEL_PATH.exists():
-        excel_yukle()
-    else:
+        if EXCEL_PATH.exists():
+            excel_yukle()
+        else:
+            excel_kaydet()
+    elif not EXCEL_PATH.exists():
         excel_kaydet()
 
 
@@ -538,7 +539,7 @@ atolye_adlari = [a["ad"] for a in atolyeler]
 ucret_haritasi = {a["ad"]: a["ucret"] for a in atolyeler}
 
 st.markdown(
-    f"""<div class="ust-kutu"><h1>🌿 Potansiyel Yapılandırma Enstitüsü 🌱🌊</h1><p>Planlama</p><div style="margin-top:10px; font-size:13px;">{bugun_str} ({GUNLER[bugun.weekday()]})</div></div>""",
+    f"""<div class="ust-kutu"><h1>🌿 Potansiyel Yapılandırma Enstitüsü</h1><p>Planlama</p><div style="margin-top:10px; font-size:13px;">{bugun_str} ({GUNLER[bugun.weekday()]})</div></div>""",
     unsafe_allow_html=True,
 )
 
@@ -760,16 +761,31 @@ with t5:
     notlar = c.execute("SELECT * FROM notlar ORDER BY id DESC").fetchall()
     for idx, n in enumerate(notlar):
         bg, nokta, kenar = NOT_RENKLERI[idx % len(NOT_RENKLERI)]
-        nc1, nc2 = st.columns([6, 1])
+        nc1, nc2 = st.columns([6, 1.2])
         nc1.markdown(
             f"""<div class="igne-not" style="background:{bg}; border-color:{kenar};"><div style="width:12px;height:12px;border-radius:50%;background:{nokta};margin:0 auto 6px auto;"></div><b>{n['baslik']}</b> <span style="font-size:12px;">({n['yazar']} • {n['tarih']})</span><br><div style="margin-top:6px;">{n['icerik']}</div></div>""",
             unsafe_allow_html=True,
         )
-        if nc2.button("Sil", key=f"nsil_{n['id']}"):
-            c.execute("DELETE FROM notlar WHERE id=?", (n["id"],))
-            c.commit()
-            excel_kaydet()
-            st.rerun()
+        with nc2:
+            if st.button("Sil", key=f"nsil_{n['id']}", use_container_width=True):
+                c.execute("DELETE FROM notlar WHERE id=?", (n["id"],))
+                c.commit()
+                excel_kaydet()
+                st.rerun()
+        with st.expander(f"Düzenle — {n['baslik']}"):
+            with st.form(f"ed_not_{n['id']}"):
+                ey1, ey2 = st.columns(2)
+                y_yazar = ey1.text_input("Ekip Üyesi", value=n["yazar"] or "", key=f"ny_{n['id']}")
+                y_baslik = ey2.text_input("Başlık", value=n["baslik"] or "", key=f"nb_{n['id']}")
+                y_icerik = st.text_area("Not", value=n["icerik"] or "", key=f"ni_{n['id']}")
+                if st.form_submit_button("Değişiklikleri Kaydet", use_container_width=True) and y_icerik.strip():
+                    c.execute(
+                        "UPDATE notlar SET yazar=?, baslik=?, icerik=? WHERE id=?",
+                        (y_yazar.strip() or "Ekip", y_baslik.strip() or "Not", y_icerik.strip(), n["id"]),
+                    )
+                    c.commit()
+                    excel_kaydet()
+                    st.rerun()
 
 c.close()
 
