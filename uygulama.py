@@ -5,6 +5,7 @@ from pathlib import Path
 import sqlite3
 import openpyxl
 import pandas as pd
+import requests
 import streamlit as st
 
 st.set_page_config(
@@ -15,6 +16,11 @@ st.set_page_config(
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "poten8_canli.db"
 EXCEL_PATH = BASE_DIR / "poten8_canli_kayit.xlsx"
+
+GITHUB_OWNER = "ZeynepTekin-DS"
+GITHUB_REPO = "Poten8-workshop"
+GITHUB_BRANCH = "main"
+GITHUB_EXCEL_PATH = "poten8_canli_kayit.xlsx"
 
 GUNLER = {
     0: "Pazartesi",
@@ -44,6 +50,16 @@ NOT_RENKLERI = [
     ("#DCFCE7", "#16A34A", "#E9D5FF"),
     ("#FCE7F3", "#DB2777", "#BBF7D0"),
     ("#F3E8FF", "#7E22CE", "#BAE6FD"),
+]
+GRAFIK_RENKLERI = [
+    "#0284C7",
+    "#16A34A",
+    "#DB2777",
+    "#7E22CE",
+    "#0D9488",
+    "#EA580C",
+    "#2563EB",
+    "#9333EA",
 ]
 
 
@@ -137,6 +153,56 @@ st.markdown(
     border-left-color: #7E22CE !important;
     border-color: #D8B4FE !important;
 }}
+.doluluk-panel {{
+    background: rgba(255, 255, 255, 0.96);
+    border: 2px solid #BAE6FD;
+    border-radius: 16px;
+    padding: 18px 20px 14px 20px;
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.10);
+    margin-bottom: 12px;
+}}
+.doluluk-izgara {{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 14px;
+    min-height: 220px;
+    padding: 16px 8px 10px 8px;
+    border-bottom: 2px solid #CBD5E1;
+    overflow-x: auto;
+}}
+.doluluk-sutun-wrap {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 72px;
+    flex: 1;
+}}
+.doluluk-deger {{
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #0F172A;
+    margin-bottom: 6px;
+    white-space: nowrap;
+}}
+.doluluk-sutun {{
+    width: 46px;
+    border-radius: 10px 10px 0 0;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+}}
+.doluluk-sutun:hover {{
+    transform: translateY(-3px);
+    opacity: 0.92;
+}}
+.doluluk-etiket {{
+    margin-top: 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1E293B;
+    text-align: center;
+    line-height: 1.25;
+}}
 .gun-kutu {{
     background: rgba(255, 255, 255, 0.95);
     border: 2px solid #BAE6FD;
@@ -198,6 +264,99 @@ st.markdown(
 )
 
 
+def _github_token():
+    try:
+        return st.secrets.get("GITHUB_TOKEN", "")
+    except Exception:
+        return ""
+
+
+def _github_headers():
+    token = _github_token()
+    if not token:
+        return None
+    return {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+    }
+
+
+def _github_api_url():
+    return f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/contents/{GITHUB_EXCEL_PATH}"
+
+
+def github_excel_indir():
+    headers = _github_headers()
+    if not headers:
+        return False
+    try:
+        resp = requests.get(
+            _github_api_url(),
+            headers=headers,
+            params={"ref": GITHUB_BRANCH},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            st.session_state["github_excel_sha"] = payload.get("sha")
+            icerik_b64 = (payload.get("content") or "").replace("\n", "")
+            if icerik_b64:
+                EXCEL_PATH.write_bytes(base64.b64decode(icerik_b64))
+                return True
+        elif resp.status_code == 404:
+            st.session_state["github_excel_sha"] = None
+    except Exception:
+        pass
+    return False
+
+
+def github_excel_yukle(mesaj="Update poten8_canli_kayit.xlsx"):
+    headers = _github_headers()
+    if not headers or not EXCEL_PATH.exists():
+        return False
+    try:
+        url = _github_api_url()
+        sha = st.session_state.get("github_excel_sha")
+        if not sha:
+            get_resp = requests.get(
+                url,
+                headers=headers,
+                params={"ref": GITHUB_BRANCH},
+                timeout=20,
+            )
+            if get_resp.status_code == 200:
+                sha = get_resp.json().get("sha")
+
+        b64_icerik = base64.b64encode(EXCEL_PATH.read_bytes()).decode("utf-8")
+        govde = {
+            "message": mesaj,
+            "content": b64_icerik,
+            "branch": GITHUB_BRANCH,
+        }
+        if sha:
+            govde["sha"] = sha
+
+        put_resp = requests.put(url, headers=headers, json=govde, timeout=20)
+        if put_resp.status_code == 409:
+            get_resp = requests.get(
+                url,
+                headers=headers,
+                params={"ref": GITHUB_BRANCH},
+                timeout=20,
+            )
+            if get_resp.status_code == 200:
+                govde["sha"] = get_resp.json().get("sha")
+                put_resp = requests.put(url, headers=headers, json=govde, timeout=20)
+
+        put_resp.raise_for_status()
+        yeni_sha = put_resp.json().get("content", {}).get("sha")
+        if yeni_sha:
+            st.session_state["github_excel_sha"] = yeni_sha
+        return True
+    except Exception:
+        return False
+
+
 def conn_al():
     c = sqlite3.connect(DB_PATH, timeout=30, check_same_thread=False)
     c.row_factory = sqlite3.Row
@@ -227,6 +386,7 @@ def excel_kaydet():
     wb.remove(ilk)
     wb.save(EXCEL_PATH)
     c.close()
+    github_excel_yukle()
 
 
 def excel_yukle(c=None):
@@ -356,6 +516,12 @@ def kur():
 
     c.commit()
     c.close()
+
+    ilk_yukleme = not st.session_state.get("ilk_senkron_tamam", False)
+    if ilk_yukleme:
+        github_excel_indir()
+        st.session_state["ilk_senkron_tamam"] = True
+
     if EXCEL_PATH.exists():
         excel_yukle()
     else:
@@ -460,36 +626,26 @@ with t2:
     kayitlar = c.execute("SELECT * FROM kayitlar ORDER BY id ASC").fetchall()
 
     if atolyeler:
-        grafik_df = pd.DataFrame(
-            [
-                {
-                    "Atölye": a["ad"],
-                    "Kayıt Sayısı": sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"]),
-                }
-                for a in atolyeler
-            ]
-        ).set_index("Atölye")
-        st.bar_chart(grafik_df, height=260)
-
-        d_cols = st.columns(len(atolyeler))
-        sutun_renkleri = ["#0284C7", "#16A34A", "#DB2777", "#7E22CE"]
+        sayimlar = [sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"]) for a in atolyeler]
+        maks_say = max(sayimlar + [1])
+        sutun_parcalari = []
         for idx_a, a in enumerate(atolyeler):
-            say = sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"])
+            say = sayimlar[idx_a]
             kap = max(1, int(a["kontenjan"] or 20))
             oran = round(min(100.0, say / kap * 100), 1)
-            yukseklik_px = max(18, int(min(100.0, say / kap * 100) * 1.1))
-            renk = sutun_renkleri[idx_a % len(sutun_renkleri)]
-            with d_cols[idx_a]:
-                st.markdown(
-                    f"""<div class='kart' style='text-align:center; padding:12px;'>
-                        <div style='font-size:13px; font-weight:800;'>{a['ad']}</div>
-                        <div style='height:125px; display:flex; align-items:flex-end; justify-content:center; margin:8px 0;'>
-                            <div style='width:38px; height:{yukseklik_px}px; background:{renk}; border-radius:8px 8px 0 0;'></div>
-                        </div>
-                        <div style='font-size:13px; font-weight:800;'>{say}/{kap} (%{oran})</div>
-                    </div>""",
-                    unsafe_allow_html=True,
-                )
+            yukseklik_px = 10 if say == 0 else max(28, int((say / maks_say) * 155))
+            renk = GRAFIK_RENKLERI[idx_a % len(GRAFIK_RENKLERI)]
+            sutun_parcalari.append(
+                f"""<div class="doluluk-sutun-wrap" title="Atölye: {a['ad']} | Kayıt Sayısı: {say} | Kontenjan: {kap} (%{oran})">"""
+                f"""<div class="doluluk-deger">{say} kayıt (%{oran})</div>"""
+                f"""<div class="doluluk-sutun" style="height:{yukseklik_px}px; background:{renk};"></div>"""
+                f"""<div class="doluluk-etiket">{a['ad']}</div>"""
+                f"""</div>"""
+            )
+        st.markdown(
+            f"""<div class="doluluk-panel"><div class="doluluk-izgara">{''.join(sutun_parcalari)}</div></div>""",
+            unsafe_allow_html=True,
+        )
 
     st.divider()
     st.subheader("Kayıtlı Katılımcılar ve Ödeme Takibi")
