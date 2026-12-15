@@ -4,17 +4,47 @@ from datetime import date
 from pathlib import Path
 import sqlite3
 import openpyxl
+import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Potansiyel Yapılandırma Enstitüsü | Planlama", layout="wide")
+st.set_page_config(
+    page_title="Potansiyel Yapılandırma Enstitüsü | Planlama",
+    layout="wide",
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DB_PATH = BASE_DIR / "poten8_canli.db"
 EXCEL_PATH = BASE_DIR / "poten8_canli_kayit.xlsx"
 
-GUNLER = {0: "Pazartesi", 1: "Salı", 2: "Çarşamba", 3: "Perşembe", 4: "Cuma", 5: "Cumartesi", 6: "Pazar"}
-AYLAR = {1: "Ocak", 2: "Şubat", 3: "Mart", 4: "Nisan", 5: "Mayıs", 6: "Haziran", 7: "Temmuz", 8: "Ağustos", 9: "Eylül", 10: "Ekim", 11: "Kasım", 12: "Aralık"}
-NOT_RENKLERI = [("#E0F2FE", "#0284C7"), ("#CCFBF1", "#0D9488"), ("#FEF3C7", "#D97706"), ("#E0E7FF", "#4F46E5")]
+GUNLER = {
+    0: "Pazartesi",
+    1: "Salı",
+    2: "Çarşamba",
+    3: "Perşembe",
+    4: "Cuma",
+    5: "Cumartesi",
+    6: "Pazar",
+}
+AYLAR = {
+    1: "Ocak",
+    2: "Şubat",
+    3: "Mart",
+    4: "Nisan",
+    5: "Mayıs",
+    6: "Haziran",
+    7: "Temmuz",
+    8: "Ağustos",
+    9: "Eylül",
+    10: "Ekim",
+    11: "Kasım",
+    12: "Aralık",
+}
+NOT_RENKLERI = [
+    ("#E0F2FE", "#0284C7", "#FBCFE8"),
+    ("#DCFCE7", "#16A34A", "#E9D5FF"),
+    ("#FCE7F3", "#DB2777", "#BBF7D0"),
+    ("#F3E8FF", "#7E22CE", "#BAE6FD"),
+]
 
 
 def deniz_resmi_b64():
@@ -31,45 +61,139 @@ def deniz_resmi_b64():
 
 
 def varsayilan_deniz_svg_b64():
-    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800"><defs><linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0369A1"/><stop offset="48%" stop-color="#0284C7"/><stop offset="100%" stop-color="#0D9488"/></linearGradient></defs><rect width="1440" height="800" fill="url(#seaGrad)"/><path d="M0,220 C310,130 610,300 940,195 C1160,125 1320,185 1440,160 L1440,800 L0,800 Z" fill="#38BDF8" fill-opacity="0.42"/><path d="M0,340 C340,260 650,420 1010,310 C1220,245 1340,300 1440,280 L1440,800 L0,800 Z" fill="#5EEAD4" fill-opacity="0.32"/><path d="M0,470 C380,395 720,540 1090,440 C1260,395 1360,435 1440,420 L1440,800 L0,800 Z" fill="#FFFFFF" fill-opacity="0.22"/></svg>"""
+    svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800"><defs><linearGradient id="seaGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0369A1"/><stop offset="50%" stop-color="#0284C7"/><stop offset="100%" stop-color="#0F766E"/></linearGradient></defs><rect width="1440" height="800" fill="url(#seaGrad)"/><path d="M0,220 C310,130 610,300 940,195 C1160,125 1320,185 1440,160 L1440,800 L0,800 Z" fill="#38BDF8" fill-opacity="0.40"/><path d="M0,340 C340,260 650,420 1010,310 C1220,245 1340,300 1440,280 L1440,800 L0,800 Z" fill="#86EFAC" fill-opacity="0.24"/><path d="M0,470 C380,395 720,540 1090,440 C1260,395 1360,435 1440,420 L1440,800 L0,800 Z" fill="#FBCFE8" fill-opacity="0.18"/></svg>"""
     return base64.b64encode(svg.encode("utf-8")).decode("utf-8")
 
 
 def atolye_ikon_svg(ad):
     k = (ad or "").lower()
     if "dikiş" in k or "dikis" in k or "kulp" in k:
-        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#FCE7F3" stroke="#DB2777" stroke-width="2"/><path d="M10 25L25 10" stroke="#9D174D" stroke-width="2.5" stroke-linecap="round"/><circle cx="25.5" cy="9.5" r="2.5" stroke="#DB2777" stroke-width="2"/><path d="M11 24C8 27 12 31 16 28C19 26 21 23 24 25" stroke="#EC4899" stroke-width="2" stroke-linecap="round"/></svg>"""
+        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#FCE7F3" stroke="#DB2777" stroke-width="2"/><path d="M10 25L25 10" stroke="#831843" stroke-width="2.5" stroke-linecap="round"/><circle cx="25.5" cy="9.5" r="2.5" stroke="#DB2777" stroke-width="2"/><path d="M11 24C8 27 12 31 16 28C19 26 21 23 24 25" stroke="#EC4899" stroke-width="2" stroke-linecap="round"/></svg>"""
     if "ebru" in k or "boya" in k or "fırça" in k or "firca" in k:
-        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/><circle cx="15" cy="18" r="6" stroke="#0284C7" stroke-width="2.2"/><circle cx="21" cy="15" r="4" stroke="#0D9488" stroke-width="2"/><path d="M10 27L16 21" stroke="#0369A1" stroke-width="2.6" stroke-linecap="round"/></svg>"""
+        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/><circle cx="15" cy="18" r="6" stroke="#0284C7" stroke-width="2.2"/><circle cx="21" cy="15" r="4" stroke="#16A34A" stroke-width="2"/><path d="M10 27L16 21" stroke="#0369A1" stroke-width="2.6" stroke-linecap="round"/></svg>"""
     if "robot" in k or "kod" in k:
-        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#E0E7FF" stroke="#4F46E5" stroke-width="2"/><rect x="10" y="12" width="16" height="12" rx="3" stroke="#312E81" stroke-width="2.2"/><circle cx="15" cy="18" r="2" fill="#4F46E5"/><circle cx="21" cy="18" r="2" fill="#0D9488"/><path d="M18 8V12" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round"/></svg>"""
-    return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#CCFBF1" stroke="#0D9488" stroke-width="2"/><path d="M8 19C11 15 15 15 18 19C21 23 25 23 28 19" stroke="#0F766E" stroke-width="2.4" stroke-linecap="round"/><path d="M9 24C12 21 15 21 18 24C21 27 24 27 27 24" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/></svg>"""
+        return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#F3E8FF" stroke="#7E22CE" stroke-width="2"/><rect x="10" y="12" width="16" height="12" rx="3" stroke="#581C87" stroke-width="2.2"/><circle cx="15" cy="18" r="2" fill="#7E22CE"/><circle cx="21" cy="18" r="2" fill="#16A34A"/><path d="M18 8V12" stroke="#7E22CE" stroke-width="2.2" stroke-linecap="round"/></svg>"""
+    return """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="32" height="32" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2"/><path d="M8 19C11 15 15 15 18 19C21 23 25 23 28 19" stroke="#15803D" stroke-width="2.4" stroke-linecap="round"/><path d="M9 24C12 21 15 21 18 24C21 27 24 27 27 24" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/></svg>"""
 
 
 b64_img = deniz_resmi_b64()
 if b64_img:
-    bg_css = f""".stApp {{ background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.48) 0%, rgba(224, 242, 254, 0.78) 42%, rgba(248, 250, 252, 0.93) 100%), url("data:image/jpeg;base64,{b64_img}"); background-size: cover; background-position: center; background-attachment: fixed; color: #0F172A; }}"""
-    banner_css = f"""background-image: linear-gradient(120deg, rgba(3, 105, 161, 0.76) 0%, rgba(13, 148, 136, 0.76) 100%), url("data:image/jpeg;base64,{b64_img}"); background-size: cover; background-position: center;"""
+    bg_css = f""".stApp {{ background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.50) 0%, rgba(220, 252, 231, 0.65) 45%, rgba(252, 231, 243, 0.72) 100%), url("data:image/jpeg;base64,{b64_img}"); background-size: cover; background-position: center; background-attachment: fixed; color: #0F172A; }}"""
+    banner_css = f"""background-image: linear-gradient(120deg, rgba(3, 105, 161, 0.78) 0%, rgba(21, 128, 61, 0.72) 55%, rgba(110, 38, 110, 0.74) 100%), url("data:image/jpeg;base64,{b64_img}"); background-size: cover; background-position: center;"""
 else:
     svg_b64 = varsayilan_deniz_svg_b64()
-    bg_css = f""".stApp {{ background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.45) 0%, rgba(224, 242, 254, 0.78) 42%, rgba(248, 250, 252, 0.93) 100%), url("data:image/svg+xml;base64,{svg_b64}"); background-size: cover; background-position: center; background-attachment: fixed; color: #0F172A; }}"""
-    banner_css = f"""background-image: linear-gradient(120deg, rgba(3, 105, 161, 0.76) 0%, rgba(13, 148, 136, 0.76) 100%), url("data:image/svg+xml;base64,{svg_b64}"); background-size: cover; background-position: center;"""
+    bg_css = f""".stApp {{ background-image: linear-gradient(180deg, rgba(224, 242, 254, 0.48) 0%, rgba(220, 252, 231, 0.65) 45%, rgba(252, 231, 243, 0.72) 100%), url("data:image/svg+xml;base64,{svg_b64}"); background-size: cover; background-position: center; background-attachment: fixed; color: #0F172A; }}"""
+    banner_css = f"""background-image: linear-gradient(120deg, rgba(3, 105, 161, 0.78) 0%, rgba(21, 128, 61, 0.72) 55%, rgba(110, 38, 110, 0.74) 100%), url("data:image/svg+xml;base64,{svg_b64}"); background-size: cover; background-position: center;"""
 
 st.markdown(
     f"""<style>
 {bg_css}
-.ust-kutu {{ {banner_css} border: 2px solid rgba(255, 255, 255, 0.75); border-radius: 22px; padding: 24px 28px; color: #FFFFFF; margin-bottom: 16px; box-shadow: 0 12px 28px rgba(3, 105, 161, 0.22); }}
-.ust-kutu h1 {{ margin: 0; font-size: 34px; font-weight: 900; color: #FFFFFF; }}
-.ust-kutu p {{ margin: 4px 0 0 0; font-size: 18px; font-weight: 700; color: #E0F2FE; }}
-.kart {{ background: rgba(255, 255, 255, 0.94); border: 2px solid #7DD3FC; outline: 3px solid rgba(2, 132, 199, 0.14); border-left: 7px solid #0284C7; border-radius: 16px; padding: 15px 18px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(2, 132, 199, 0.10); }}
-.gun-kutu {{ background: rgba(255, 255, 255, 0.95); border: 2px solid #BAE6FD; border-radius: 14px; padding: 8px; min-height: 125px; margin-bottom: 8px; }}
-.gun-bugun {{ background: #F0F9FF; border: 2.5px solid #0284C7; outline: 3px solid rgba(2, 132, 199, 0.18); border-radius: 14px; padding: 8px; min-height: 125px; margin-bottom: 8px; }}
-.etkinlik-etiket {{ background: #E0F2FE; border-left: 3px solid #0284C7; border-radius: 6px; padding: 3px 6px; margin-top: 4px; font-size: 11.5px; font-weight: 700; color: #0C4A6E; }}
-.igne-not {{ border-radius: 14px; padding: 16px; margin-bottom: 10px; border: 1.5px solid rgba(15, 23, 42, 0.10); box-shadow: 0 8px 18px rgba(15, 23, 42, 0.10); }}
-.alt-not {{ text-align: center; font-size: 12px; color: #475569; margin-top: 24px; padding-top: 10px; border-top: 1px solid #CBD5E1; }}
-.stTabs [data-baseweb="tab"] {{ background-color: rgba(255, 255, 255, 0.88); border: 1.5px solid #7DD3FC; border-radius: 12px; padding: 8px 16px; font-weight: 800; color: #0C4A6E; }}
-.stTabs [aria-selected="true"] {{ background: linear-gradient(135deg, #0284C7 0%, #0D9488 100%) !important; color: #FFFFFF !important; }}
-</style>""",
+.poten8-sag-ust {{
+    position: fixed;
+    top: 52px;
+    right: 22px;
+    z-index: 9999;
+    background: linear-gradient(135deg, #0369A1 0%, #15803D 55%, #7E22CE 100%);
+    color: #FFFFFF;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: 14px;
+    padding: 7px 15px;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1.5px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+}}
+.ust-kutu {{
+    {banner_css}
+    border: 2px solid #86EFAC;
+    outline: 3px solid rgba(251, 207, 232, 0.45);
+    border-radius: 22px;
+    padding: 24px 28px;
+    color: #FFFFFF;
+    margin-bottom: 16px;
+    box-shadow: 0 12px 28px rgba(3, 105, 161, 0.22);
+}}
+.ust-kutu h1 {{ margin: 0; font-size: 33px; font-weight: 900; color: #FFFFFF; }}
+.ust-kutu p {{ margin: 6px 0 0 0; font-size: 18px; font-weight: 700; color: #DCFCE7; }}
+.kart {{
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid #7DD3FC;
+    outline: 3px solid rgba(134, 239, 172, 0.35);
+    border-left: 7px solid #0284C7;
+    border-radius: 16px;
+    padding: 15px 18px;
+    margin-bottom: 12px;
+    box-shadow: 0 8px 20px rgba(2, 132, 199, 0.10);
+}}
+.kart-pembe {{
+    border-left-color: #DB2777 !important;
+    border-color: #F9A8D4 !important;
+}}
+.kart-yesil {{
+    border-left-color: #16A34A !important;
+    border-color: #86EFAC !important;
+}}
+.kart-murdm {{
+    border-left-color: #7E22CE !important;
+    border-color: #D8B4FE !important;
+}}
+.gun-kutu {{
+    background: rgba(255, 255, 255, 0.95);
+    border: 2px solid #BAE6FD;
+    border-radius: 14px;
+    padding: 8px;
+    min-height: 125px;
+    margin-bottom: 8px;
+}}
+.gun-bugun {{
+    background: #F0FDF4;
+    border: 2.5px solid #16A34A;
+    outline: 3px solid rgba(134, 239, 172, 0.45);
+    border-radius: 14px;
+    padding: 8px;
+    min-height: 125px;
+    margin-bottom: 8px;
+}}
+.etkinlik-etiket {{
+    background: #E0F2FE;
+    border-left: 3px solid #0284C7;
+    border-radius: 6px;
+    padding: 3px 6px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #0C4A6E;
+}}
+.igne-not {{
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 10px;
+    border-width: 2px;
+    border-style: solid;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.10);
+}}
+.alt-not {{
+    text-align: center;
+    font-size: 12px;
+    color: #334155;
+    margin-top: 24px;
+    padding-top: 10px;
+    border-top: 1px solid #CBD5E1;
+}}
+.stTabs [data-baseweb="tab"] {{
+    background-color: rgba(255, 255, 255, 0.90);
+    border: 1.5px solid #7DD3FC;
+    border-radius: 12px;
+    padding: 8px 16px;
+    font-weight: 800;
+    color: #0C4A6E;
+}}
+.stTabs [aria-selected="true"] {{
+    background: linear-gradient(135deg, #0284C7 0%, #16A34A 65%, #7E22CE 100%) !important;
+    color: #FFFFFF !important;
+}}
+</style>
+<div class="poten8-sag-ust">POTEN -8</div>""",
     unsafe_allow_html=True,
 )
 
@@ -120,7 +244,10 @@ def excel_yukle(c=None):
             cur.execute("DELETE FROM atolyeler")
             for r in satirlar[1:]:
                 if r[0]:
-                    cur.execute("INSERT OR REPLACE INTO atolyeler VALUES (?, ?, ?, ?, ?)", (str(r[0]), int(r[1] or 90), int(r[2] or 20), float(r[3] or 0), str(r[4] or "")))
+                    cur.execute(
+                        "INSERT OR REPLACE INTO atolyeler (ad, sure_dk, kontenjan, ucret, not_metni, aktif) VALUES (?, ?, ?, ?, ?, 1)",
+                        (str(r[0]), int(r[1] or 90), int(r[2] or 20), float(r[3] or 0), str(r[4] or "")),
+                    )
 
     if "Kayitlar" in wb.sheetnames:
         satirlar = list(wb["Kayitlar"].iter_rows(values_only=True))
@@ -128,7 +255,10 @@ def excel_yukle(c=None):
             cur.execute("DELETE FROM kayitlar")
             for r in satirlar[1:]:
                 if r[1] and r[5]:
-                    cur.execute("INSERT INTO kayitlar (tarih, gun, bas_saat, bit_saat, atolye_adi, kisi_adi, odendi) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(r[1]), str(r[2] or ""), str(r[3] or "09:00"), str(r[4] or "10:00"), str(r[5]), str(r[6] or ""), int(r[7] or 0)))
+                    cur.execute(
+                        "INSERT INTO kayitlar (tarih, gun, bas_saat, bit_saat, atolye_adi, kisi_adi, odendi) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (str(r[1]), str(r[2] or ""), str(r[3] or "09:00"), str(r[4] or "10:00"), str(r[5]), str(r[6] or ""), int(r[7] or 0)),
+                    )
 
     if "Malzemeler" in wb.sheetnames:
         satirlar = list(wb["Malzemeler"].iter_rows(values_only=True))
@@ -136,7 +266,10 @@ def excel_yukle(c=None):
             cur.execute("DELETE FROM malzemeler")
             for r in satirlar[1:]:
                 if r[2]:
-                    cur.execute("INSERT INTO malzemeler (atolye_adi, malzeme_adi, alindi) VALUES (?, ?, ?)", (str(r[1] or "Genel"), str(r[2]), int(r[3] or 0)))
+                    cur.execute(
+                        "INSERT INTO malzemeler (atolye_adi, malzeme_adi, alindi) VALUES (?, ?, ?)",
+                        (str(r[1] or "Genel"), str(r[2]), int(r[3] or 0)),
+                    )
 
     if "Notlar" in wb.sheetnames:
         satirlar = list(wb["Notlar"].iter_rows(values_only=True))
@@ -144,24 +277,64 @@ def excel_yukle(c=None):
             cur.execute("DELETE FROM notlar")
             for r in satirlar[1:]:
                 if r[3]:
-                    cur.execute("INSERT INTO notlar (yazar, baslik, icerik, tarih) VALUES (?, ?, ?, ?)", (str(r[1] or "Ekip"), str(r[2] or "Not"), str(r[3]), str(r[4] or str(date.today()))))
+                    cur.execute(
+                        "INSERT INTO notlar (yazar, baslik, icerik, tarih) VALUES (?, ?, ?, ?)",
+                        (str(r[1] or "Ekip"), str(r[2] or "Not"), str(r[3]), str(r[4] or str(date.today()))),
+                    )
 
     c.commit()
     if kendi_baglantisi:
         c.close()
 
 
+def odendi_degistir(kayit_id, state_key):
+    yeni_deger = int(bool(st.session_state.get(state_key, False)))
+    c = conn_al()
+    c.execute("UPDATE kayitlar SET odendi=? WHERE id=?", (yeni_deger, kayit_id))
+    c.commit()
+    c.close()
+    excel_kaydet()
+
+
+def malzeme_degistir(malzeme_id, state_key):
+    yeni_deger = int(bool(st.session_state.get(state_key, False)))
+    c = conn_al()
+    c.execute("UPDATE malzemeler SET alindi=? WHERE id=?", (yeni_deger, malzeme_id))
+    c.commit()
+    c.close()
+    excel_kaydet()
+
+
 def kur():
     c = conn_al()
     cur = c.cursor()
-    cur.execute("CREATE TABLE IF NOT EXISTS atolyeler (ad TEXT PRIMARY KEY, sure_dk INTEGER, kontenjan INTEGER DEFAULT 20, ucret REAL, not_metni TEXT)")
-    cur.execute("CREATE TABLE IF NOT EXISTS kayitlar (id INTEGER PRIMARY KEY AUTOINCREMENT, tarih TEXT, gun TEXT, bas_saat TEXT, bit_saat TEXT, atolye_adi TEXT, kisi_adi TEXT, odendi INTEGER DEFAULT 0)")
-    cur.execute("CREATE TABLE IF NOT EXISTS malzemeler (id INTEGER PRIMARY KEY AUTOINCREMENT, atolye_adi TEXT, malzeme_adi TEXT, alindi INTEGER DEFAULT 0)")
-    cur.execute("CREATE TABLE IF NOT EXISTS notlar (id INTEGER PRIMARY KEY AUTOINCREMENT, yazar TEXT, baslik TEXT, icerik TEXT, tarih TEXT)")
+    cur.execute(
+        """CREATE TABLE IF NOT EXISTS atolyeler (
+            ad TEXT PRIMARY KEY,
+            sure_dk INTEGER,
+            kontenjan INTEGER DEFAULT 20,
+            ucret REAL,
+            not_metni TEXT,
+            aktif INTEGER DEFAULT 1
+        )"""
+    )
+    kolonlar = [row[1] for row in cur.execute("PRAGMA table_info(atolyeler)").fetchall()]
+    if "aktif" not in kolonlar:
+        cur.execute("ALTER TABLE atolyeler ADD COLUMN aktif INTEGER DEFAULT 1")
+
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS kayitlar (id INTEGER PRIMARY KEY AUTOINCREMENT, tarih TEXT, gun TEXT, bas_saat TEXT, bit_saat TEXT, atolye_adi TEXT, kisi_adi TEXT, odendi INTEGER DEFAULT 0)"
+    )
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS malzemeler (id INTEGER PRIMARY KEY AUTOINCREMENT, atolye_adi TEXT, malzeme_adi TEXT, alindi INTEGER DEFAULT 0)"
+    )
+    cur.execute(
+        "CREATE TABLE IF NOT EXISTS notlar (id INTEGER PRIMARY KEY AUTOINCREMENT, yazar TEXT, baslik TEXT, icerik TEXT, tarih TEXT)"
+    )
 
     if cur.execute("SELECT COUNT(*) FROM atolyeler").fetchone()[0] == 0:
         cur.executemany(
-            "INSERT INTO atolyeler VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO atolyeler (ad, sure_dk, kontenjan, ucret, not_metni, aktif) VALUES (?, ?, ?, ?, ?, 1)",
             [
                 ("Robotik Kodlama", 90, 20, 850.0, "Setler hazır olmalı."),
                 ("Ebru Atölyesi", 90, 20, 750.0, "Kitre ve boyalar kontrol edilecek."),
@@ -196,18 +369,27 @@ bugun_str = str(bugun)
 c = conn_al()
 atolyeler = c.execute("SELECT * FROM atolyeler ORDER BY ad").fetchall()
 atolye_adlari = [a["ad"] for a in atolyeler]
+ucret_haritasi = {a["ad"]: a["ucret"] for a in atolyeler}
 
 st.markdown(
-    f"""<div class="ust-kutu"><h1>Potansiyel Yapılandırma Enstitüsü</h1><p>Planlama</p><div style="margin-top:10px; font-size:13px;">{bugun_str} ({GUNLER[bugun.weekday()]})</div></div>""",
+    f"""<div class="ust-kutu"><h1>🌿 Potansiyel Yapılandırma Enstitüsü 🌱🌊</h1><p>Planlama</p><div style="margin-top:10px; font-size:13px;">{bugun_str} ({GUNLER[bugun.weekday()]})</div></div>""",
     unsafe_allow_html=True,
 )
+
+ust_sol, ust_sag = st.columns([6, 2])
+with ust_sag:
+    if st.button("Excel'e Kaydet", use_container_width=True, key="btn_excel_ust"):
+        excel_kaydet()
+        st.success(f"{EXCEL_PATH.name} güncellendi.")
 
 t1, t2, t3, t4, t5 = st.tabs(["Atölyeler", "Kayıt & Doluluk", "Takvim", "Atölye Malzemeler", "Ekip Notları"])
 
 with t1:
-    for a in atolyeler:
+    sinif_listesi = ["", "kart-pembe", "kart-yesil", "kart-murdm"]
+    for idx_a, a in enumerate(atolyeler):
+        ek_sinif = sinif_listesi[idx_a % len(sinif_listesi)]
         kart_html = (
-            f"""<div class="kart">"""
+            f"""<div class="kart {ek_sinif}">"""
             f"""<div style="display:flex; align-items:center; gap:10px; font-size:20px; font-weight:800; color:#0C4A6E;">{atolye_ikon_svg(a['ad'])}<span>{a['ad']}</span></div>"""
             f"""<div style="font-size:14px; color:#334155; margin-top:8px;">Süre: <b>{a['sure_dk']} dk</b> • Kontenjan: <b>{a['kontenjan']}</b> • Ücret: <b>{a['ucret']} TL</b></div>"""
             f"""<div style="margin-top:8px; background:#F0F9FF; border:1px solid #BAE6FD; padding:8px 12px; border-radius:10px; color:#0F172A;"><b>Not:</b> {a['not_metni'] or '-'}</div>"""
@@ -243,7 +425,10 @@ with t1:
         ucret = n4.number_input("Ücret (TL)", min_value=0.0, max_value=100000.0, value=800.0, step=50.0)
         not_y = n5.text_input("Küçük Not")
         if st.form_submit_button("Atölye Ekle", use_container_width=True) and ad.strip():
-            c.execute("INSERT OR REPLACE INTO atolyeler VALUES (?, ?, ?, ?, ?)", (ad.strip(), int(sure), int(kont), float(ucret), not_y.strip()))
+            c.execute(
+                "INSERT OR REPLACE INTO atolyeler (ad, sure_dk, kontenjan, ucret, not_metni, aktif) VALUES (?, ?, ?, ?, ?, 1)",
+                (ad.strip(), int(sure), int(kont), float(ucret), not_y.strip()),
+            )
             c.commit()
             excel_kaydet()
             st.rerun()
@@ -262,34 +447,67 @@ with t2:
         kisi = k6.text_input("Katılımcı Adı")
         odendi = k7.checkbox("Ödeme Alındı")
         if st.form_submit_button("Kaydet", use_container_width=True) and kisi.strip():
-            c.execute("INSERT INTO kayitlar (tarih, gun, bas_saat, bit_saat, atolye_adi, kisi_adi, odendi) VALUES (?, ?, ?, ?, ?, ?, ?)", (str(sec_tar), sec_gun, bas.strip(), bit.strip(), sec_at, kisi.strip(), int(odendi)))
+            c.execute(
+                "INSERT INTO kayitlar (tarih, gun, bas_saat, bit_saat, atolye_adi, kisi_adi, odendi) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (str(sec_tar), sec_gun, bas.strip(), bit.strip(), sec_at, kisi.strip(), int(odendi)),
+            )
             c.commit()
             excel_kaydet()
             st.rerun()
 
     st.divider()
-    st.subheader("Doluluk Oranı")
-    kayitlar = c.execute("SELECT * FROM kayitlar ORDER BY tarih, bas_saat").fetchall()
-    for a in atolyeler:
-        say = sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"])
-        kap = max(1, int(a["kontenjan"] or 20))
-        oran = round(min(100.0, say / kap * 100), 1)
-        st.markdown(f"**{a['ad']}** — {say}/{kap} (**%{oran}**)")
-        st.progress(min(1.0, say / kap))
+    st.subheader("Dikey Doluluk Grafiği")
+    kayitlar = c.execute("SELECT * FROM kayitlar ORDER BY id ASC").fetchall()
+
+    if atolyeler:
+        grafik_df = pd.DataFrame(
+            [
+                {
+                    "Atölye": a["ad"],
+                    "Kayıt Sayısı": sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"]),
+                }
+                for a in atolyeler
+            ]
+        ).set_index("Atölye")
+        st.bar_chart(grafik_df, height=260)
+
+        d_cols = st.columns(len(atolyeler))
+        sutun_renkleri = ["#0284C7", "#16A34A", "#DB2777", "#7E22CE"]
+        for idx_a, a in enumerate(atolyeler):
+            say = sum(1 for x in kayitlar if x["atolye_adi"] == a["ad"])
+            kap = max(1, int(a["kontenjan"] or 20))
+            oran = round(min(100.0, say / kap * 100), 1)
+            yukseklik_px = max(18, int(min(100.0, say / kap * 100) * 1.1))
+            renk = sutun_renkleri[idx_a % len(sutun_renkleri)]
+            with d_cols[idx_a]:
+                st.markdown(
+                    f"""<div class='kart' style='text-align:center; padding:12px;'>
+                        <div style='font-size:13px; font-weight:800;'>{a['ad']}</div>
+                        <div style='height:125px; display:flex; align-items:flex-end; justify-content:center; margin:8px 0;'>
+                            <div style='width:38px; height:{yukseklik_px}px; background:{renk}; border-radius:8px 8px 0 0;'></div>
+                        </div>
+                        <div style='font-size:13px; font-weight:800;'>{say}/{kap} (%{oran})</div>
+                    </div>""",
+                    unsafe_allow_html=True,
+                )
 
     st.divider()
+    st.subheader("Kayıtlı Katılımcılar ve Ödeme Takibi")
     for r in kayitlar:
-        ca, cb, cc = st.columns([5, 1, 1])
+        ca, cb, cc = st.columns([5, 1.4, 1])
+        ucret_tl = ucret_haritasi.get(r["atolye_adi"], 0)
         ca.markdown(
-            f"""<div class='kart' style='padding:10px 14px; display:flex; align-items:center; gap:10px;'>{atolye_ikon_svg(r['atolye_adi'])}<div><b>{r['kisi_adi']}</b> — {r['atolye_adi']}<br><span style="font-size:13px; color:#475569;">{r['tarih']} ({r['gun']}) | {r['bas_saat']}-{r['bit_saat']}</span></div></div>""",
+            f"""<div class='kart' style='padding:10px 14px; display:flex; align-items:center; gap:10px;'>{atolye_ikon_svg(r['atolye_adi'])}<div><b>{r['kisi_adi']}</b> — {r['atolye_adi']} ({ucret_tl} TL)<br><span style="font-size:13px; color:#475569;">{r['tarih']} ({r['gun']}) | {r['bas_saat']}-{r['bit_saat']}</span></div></div>""",
             unsafe_allow_html=True,
         )
-        y_od = cb.checkbox("Ödendi", value=bool(r["odendi"]), key=f"od_{r['id']}")
-        if y_od != bool(r["odendi"]):
-            c.execute("UPDATE kayitlar SET odendi=? WHERE id=?", (int(y_od), r["id"]))
-            c.commit()
-            excel_kaydet()
-            st.rerun()
+        od_key = f"od_{r['id']}"
+        cb.checkbox(
+            "Ödendi",
+            value=bool(r["odendi"]),
+            key=od_key,
+            on_change=odendi_degistir,
+            args=(r["id"], od_key),
+        )
         if cc.button("Sil", key=f"ksil_{r['id']}"):
             c.execute("DELETE FROM kayitlar WHERE id=?", (r["id"],))
             c.commit()
@@ -321,7 +539,7 @@ with t3:
                 d_str = str(d_obj)
                 sinif = "gun-bugun" if d_obj == bugun else "gun-kutu"
                 satirlar_html = "".join(
-                    f"<div class='etkinlik-etiket'>{x['atolye_adi']}<br>{x['bas_saat']}-{x['bit_saat']}</div>"
+                    f"<div class='etkinlik-etiket'>{x['atolye_adi']} — {x['kisi_adi']}<br>{x['bas_saat']}-{x['bit_saat']}</div>"
                     for x in by_gun.get(d_str, [])
                 )
                 g_cols[i].markdown(f"<div class='{sinif}'><b>{gun_no}</b>{satirlar_html}</div>", unsafe_allow_html=True)
@@ -350,12 +568,15 @@ with t4:
                 items = c.execute("SELECT * FROM malzemeler WHERE atolye_adi=? ORDER BY id", (at_adi,)).fetchall()
                 for m in items:
                     ct, ca = st.columns([1, 6])
-                    tik = ct.checkbox("Alındı", value=bool(m["alindi"]), key=f"mtik_{m['id']}", label_visibility="collapsed")
-                    if tik != bool(m["alindi"]):
-                        c.execute("UPDATE malzemeler SET alindi=? WHERE id=?", (int(tik), m["id"]))
-                        c.commit()
-                        excel_kaydet()
-                        st.rerun()
+                    m_key = f"mtik_{m['id']}"
+                    tik = ct.checkbox(
+                        "Alındı",
+                        value=bool(m["alindi"]),
+                        key=m_key,
+                        label_visibility="collapsed",
+                        on_change=malzeme_degistir,
+                        args=(m["id"], m_key),
+                    )
                     cizgi = "text-decoration:line-through;color:#64748B;" if tik else "font-weight:700;color:#0F172A;"
                     ca.markdown(f"<div style='padding-top:4px;{cizgi}'>{m['malzeme_adi']}</div>", unsafe_allow_html=True)
                 if st.button("Atölye Bitti / Malzemeleri Sil", key=f"bitir_{at_adi}", use_container_width=True):
@@ -372,17 +593,20 @@ with t5:
         baslik = n2.text_input("Başlık")
         icerik = st.text_area("Not")
         if st.form_submit_button("Notu İğnele", use_container_width=True) and icerik.strip():
-            c.execute("INSERT INTO notlar (yazar, baslik, icerik, tarih) VALUES (?, ?, ?, ?)", (yazar.strip() or "Ekip", baslik.strip() or "Not", icerik.strip(), bugun_str))
+            c.execute(
+                "INSERT INTO notlar (yazar, baslik, icerik, tarih) VALUES (?, ?, ?, ?)",
+                (yazar.strip() or "Ekip", baslik.strip() or "Not", icerik.strip(), bugun_str),
+            )
             c.commit()
             excel_kaydet()
             st.rerun()
 
     notlar = c.execute("SELECT * FROM notlar ORDER BY id DESC").fetchall()
     for idx, n in enumerate(notlar):
-        bg, nokta = NOT_RENKLERI[idx % len(NOT_RENKLERI)]
+        bg, nokta, kenar = NOT_RENKLERI[idx % len(NOT_RENKLERI)]
         nc1, nc2 = st.columns([6, 1])
         nc1.markdown(
-            f"""<div class="igne-not" style="background:{bg};"><div style="width:12px;height:12px;border-radius:50%;background:{nokta};margin:0 auto 6px auto;"></div><b>{n['baslik']}</b> <span style="font-size:12px;">({n['yazar']} • {n['tarih']})</span><br><div style="margin-top:6px;">{n['icerik']}</div></div>""",
+            f"""<div class="igne-not" style="background:{bg}; border-color:{kenar};"><div style="width:12px;height:12px;border-radius:50%;background:{nokta};margin:0 auto 6px auto;"></div><b>{n['baslik']}</b> <span style="font-size:12px;">({n['yazar']} • {n['tarih']})</span><br><div style="margin-top:6px;">{n['icerik']}</div></div>""",
             unsafe_allow_html=True,
         )
         if nc2.button("Sil", key=f"nsil_{n['id']}"):
@@ -393,7 +617,13 @@ with t5:
 
 c.close()
 
-st.markdown(
-    f"""<div class='alt-not'>Çıkmadan önce verilerinizin <b>{EXCEL_PATH.name}</b> dosyasına kaydedildiğinden emin olun; açılışta buradan yüklenir.</div>""",
-    unsafe_allow_html=True,
-)
+alt_sol, alt_sag = st.columns([5, 2])
+with alt_sol:
+    st.markdown(
+        f"""<div class='alt-not'>Çıkmadan önce verilerinizin <b>{EXCEL_PATH.name}</b> dosyasına kaydedildiğinden emin olun; açılışta buradan yüklenir.</div>""",
+        unsafe_allow_html=True,
+    )
+with alt_sag:
+    if st.button("Excel'e Kaydet", use_container_width=True, key="btn_excel_alt"):
+        excel_kaydet()
+        st.success(f"{EXCEL_PATH.name} kaydedildi.")
